@@ -1,3 +1,19 @@
 build
 samples/*
 !samples/*.mila
+
+cmake-build-debug/
+
+# Compiled binaries
+mila
+*.out
+*.o
+*.a
+
+# LLVM Intermediate files
+*.ir
+*.s
+
+# IDE files
+.idea/
+*.swp
