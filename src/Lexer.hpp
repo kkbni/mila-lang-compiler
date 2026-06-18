@@ -14,6 +14,7 @@ public:
 private:
     std::string m_IdentifierStr;
     int m_NumVal;
+    int m_LastChar = ' ';
 };
 
 
