@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.10)
 project(mila)
 
+set(CMAKE_C_COMPILER clang-19)
+set(CMAKE_CXX_COMPILER clang++-19)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -21,7 +24,7 @@ add_executable(mila src/main.cpp src/Lexer.hpp src/Lexer.cpp src/Parser.hpp src/
         src/AST.hpp
         src/fce.c)
 
-target_include_directories(mila PRIVATE ${LLVM_INCLUDE_DIRS})
+target_include_directories(mila SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS} /usr/include/llvm-19)
 
 separate_arguments(LLVM_DEFINITIONS_LIST NATIVE_COMMAND ${LLVM_DEFINITIONS})
 target_compile_options(mila PRIVATE ${LLVM_DEFINITIONS_LIST})
