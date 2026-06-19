@@ -1,5 +1,5 @@
-#ifndef AST_H
-#define AST_H
+#ifndef AST_HPP
+#define AST_HPP
 
 #include <memory>
 #include <string>
@@ -127,4 +127,4 @@ public:
                 std::unique_ptr<StmtBlock> main);
 };
 
-#endif //AST_H
+#endif //AST_HPP
