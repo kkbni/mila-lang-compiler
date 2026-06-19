@@ -55,37 +55,41 @@ int Lexer::gettok()
     }
 
     // Number -> decimal, octal, and hexadecimal
-    if( isdigit(m_LastChar) || m_LastChar == '.' ) {
+    if( isdigit(m_LastChar) || m_LastChar == '$' || m_LastChar == '&' ) {
         std::string numStr;
-        bool hex = false;
+        int base = 10; // default
 
-        if( m_LastChar == '0' ) {
-            numStr += m_LastChar;
-            m_LastChar = getchar();
-            if( m_LastChar == 'x' ) {
-                hex = true;
-                numStr += m_LastChar;
-                m_LastChar = getchar();
-            }
-        }
-        if( hex ) {
+        if( m_LastChar == '$' ) { // hex
+            base = 16;
+            m_LastChar = getchar(); // eat $
+
+            if( !isxdigit(m_LastChar) )
+                return tok_eof;
+
             while( isxdigit(m_LastChar) ) {
                 numStr += m_LastChar;
                 m_LastChar = getchar();
             }
-            m_NumVal = strtol(numStr.c_str(), nullptr, 16);
         }
-        else {
-            bool float_point = false;
-            while( isdigit(m_LastChar) || m_LastChar == '.' ) {
-                if( m_LastChar == '.' ) float_point = true;
+        else if( m_LastChar == '&' ) { // octal
+            base = 8;
+            m_LastChar = getchar(); // eat &
+
+            if( m_LastChar < '0' || m_LastChar > '7' )
+                return tok_eof;
+
+            while( m_LastChar >= '0' && m_LastChar <= '7' ) {
                 numStr += m_LastChar;
                 m_LastChar = getchar();
             }
-
-            if( float_point ) m_NumVal = strtod(numStr.c_str(), nullptr);
-            else              m_NumVal = strtol(numStr.c_str(), nullptr, 0);
         }
+        else { // decimal
+            while( isdigit(m_LastChar) ) {
+                numStr += m_LastChar;
+                m_LastChar = getchar();
+            }
+        }
+        m_NumVal = strtol(numStr.c_str(), nullptr, base);
         return tok_number;
     }
 
