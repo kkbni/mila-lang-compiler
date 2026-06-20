@@ -34,8 +34,8 @@ StmtBlock::StmtBlock(std::vector<std::unique_ptr<Stmt>> stmts) :
 
 StmtIf::StmtIf(
     std::unique_ptr<Expr> cond,
-    std::unique_ptr<StmtBlock> then,
-    std::unique_ptr<StmtBlock> else_ ) :
+    std::unique_ptr<Stmt> then,
+    std::unique_ptr<Stmt> else_ ) :
     m_cond(std::move(cond)),
     m_then(std::move(then)),
     m_else_(std::move(else_)) {}
@@ -44,7 +44,7 @@ StmtFor::StmtFor(bool reg,
                 std::string varName,
                 std::unique_ptr<Expr> beg,
                 std::unique_ptr<Expr> end,
-                std::unique_ptr<StmtBlock> body) :
+                std::unique_ptr<Stmt> body) :
     m_reg(reg),
     m_varName(std::move(varName)),
     m_beg(std::move(beg)),
@@ -52,7 +52,7 @@ StmtFor::StmtFor(bool reg,
     m_body(std::move(body)) {}
 
 StmtWhile::StmtWhile(std::unique_ptr<Expr> cond,
-                    std::unique_ptr<StmtBlock> body) :
+                    std::unique_ptr<Stmt> body) :
     m_cond(std::move(cond)), m_body(std::move(body)) {}
 
 StmtReadLn::StmtReadLn(std::string varName) : m_varName(std::move(varName)) {}
@@ -63,7 +63,7 @@ StmtWriteLn::StmtWriteLn(std::unique_ptr<Expr> expr) : m_expr(std::move(expr)) {
 ProgramNode::ProgramNode(std::string progName,
                          std::vector<std::unique_ptr<StmtVarDecl>> globalVars,
                          std::vector<std::unique_ptr<StmtConstDecl>> consts,
-                         std::unique_ptr<StmtBlock> main) :
+                         std::unique_ptr<Stmt> main) :
     m_progName(std::move(progName)),
     m_globalVars(std::move(globalVars)),
     m_consts(std::move(consts)),

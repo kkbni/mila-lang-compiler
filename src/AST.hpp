@@ -74,32 +74,32 @@ public:
 
 class StmtIf : public Stmt {
     std::unique_ptr<Expr> m_cond;
-    std::unique_ptr<StmtBlock> m_then;
-    std::unique_ptr<StmtBlock> m_else_;  // can be null
+    std::unique_ptr<Stmt> m_then;
+    std::unique_ptr<Stmt> m_else_;  // can be null
 public:
     StmtIf( std::unique_ptr<Expr> cond,
-            std::unique_ptr<StmtBlock> then,
-            std::unique_ptr<StmtBlock> else_ );
+            std::unique_ptr<Stmt> then,
+            std::unique_ptr<Stmt> else_ );
 };
 
 class StmtFor : public Stmt {
     bool m_reg; // regular ( with keyword: to )
     std::string m_varName;
     std::unique_ptr<Expr> m_beg, m_end;
-    std::unique_ptr<StmtBlock> m_body;
+    std::unique_ptr<Stmt> m_body;
 public:
     StmtFor(bool reg,
             std::string varName,
             std::unique_ptr<Expr> beg,
             std::unique_ptr<Expr> end,
-            std::unique_ptr<StmtBlock> body);
+            std::unique_ptr<Stmt> body);
 };
 
 class StmtWhile : public Stmt {
     std::unique_ptr<Expr> m_cond;
-    std::unique_ptr<StmtBlock> m_body;
+    std::unique_ptr<Stmt> m_body;
 public:
-    StmtWhile(std::unique_ptr<Expr> cond, std::unique_ptr<StmtBlock> body);
+    StmtWhile(std::unique_ptr<Expr> cond, std::unique_ptr<Stmt> body);
 };
 
 class StmtReadLn : public Stmt {
@@ -119,12 +119,12 @@ class ProgramNode : public ASTNode {
     std::string m_progName;
     std::vector<std::unique_ptr<StmtVarDecl>> m_globalVars;
     std::vector<std::unique_ptr<StmtConstDecl>> m_consts;
-    std::unique_ptr<StmtBlock> m_main;
+    std::unique_ptr<Stmt> m_main;
 public:
     ProgramNode(std::string progName,
                 std::vector<std::unique_ptr<StmtVarDecl>> globalVars,
                 std::vector<std::unique_ptr<StmtConstDecl>> consts,
-                std::unique_ptr<StmtBlock> main);
+                std::unique_ptr<Stmt> main);
 };
 
 #endif //AST_HPP
