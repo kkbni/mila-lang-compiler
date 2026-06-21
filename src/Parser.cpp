@@ -33,6 +33,22 @@ const llvm::Module& Parser::Generate()
       for (auto & Arg : F->args())
           Arg.setName("x");
     }
+    // create readln_real function
+    {
+        std::vector<llvm::Type*> Doubles(1, llvm::PointerType::getUnqual(MilaContext));
+        llvm::FunctionType * FT = llvm::FunctionType::get(llvm::Type::getInt32Ty(MilaContext), Doubles, false);
+        llvm::Function * F = llvm::Function::Create(FT, llvm::Function::ExternalLinkage, "readln_real", MilaModule);
+        for (auto & Arg : F->args())
+            Arg.setName("x");
+    }
+    // create writeln_real function
+    {
+        std::vector<llvm::Type*> Doubles(1, llvm::Type::getDoubleTy(MilaContext));
+        llvm::FunctionType * FT = llvm::FunctionType::get(llvm::Type::getInt32Ty(MilaContext), Doubles, false);
+        llvm::Function * F = llvm::Function::Create(FT, llvm::Function::ExternalLinkage, "writeln_real", MilaModule);
+        for (auto & Arg : F->args())
+            Arg.setName("x");
+    }
     // create main function
     {
         llvm::FunctionType * FT = llvm::FunctionType::get(llvm::Type::getInt32Ty(MilaContext), false);
@@ -209,6 +225,9 @@ bool Parser::Parse_VAR_DEC(std::vector<std::unique_ptr<StmtVarDecl>> & decls)
             break;
         case tok_boolean:
             type = Boolean;
+            break;
+        case tok_real:
+            type = Real;
             break;
         default:
             LogError("Unknown type");
@@ -570,6 +589,10 @@ std::unique_ptr<Expr> Parser::Parse_FACT()
             FACT = std::make_unique<ExprNum>( m_Lexer.numVal() );
             getNextToken(); // eat the num
             break;
+        case tok_real_num:
+            FACT = std::make_unique<ExprReal>( m_Lexer.realVal() );
+            getNextToken(); // eat the real
+            break;
         case tok_identifier:
             FACT = std::make_unique<ExprVar>( m_Lexer.identifierStr() );
             getNextToken(); // eat the identifier
@@ -585,7 +608,7 @@ std::unique_ptr<Expr> Parser::Parse_FACT()
                 return LogError("Expected ')'");
             getNextToken(); // eat ')'
             break;
-        case tok_not:
+        case tok_not: {
             getNextToken(); // eat 'not'
 
             auto next_FACT = Parse_FACT();
@@ -595,6 +618,7 @@ std::unique_ptr<Expr> Parser::Parse_FACT()
             auto TRUE = std::make_unique<ExprNum>(1);
             FACT = std::make_unique<ExprBinOp>(tok_xor, std::move(TRUE), std::move(next_FACT));
             break;
+        }
         default:
             return LogError("Unknown token");
     }

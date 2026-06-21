@@ -20,7 +20,8 @@ struct codegenContext {
 
 enum varType {
     Integer,
-    Boolean
+    Boolean,
+    Real
 };
 
 class ASTNode { // base Node -> expr | stmt
@@ -44,6 +45,13 @@ class ExprNum : public Expr {
     int m_val;
 public:
     explicit ExprNum(int val);
+    llvm::Value* codegen( codegenContext & ctx ) override;
+};
+
+class ExprReal : public Expr {
+    double m_val;
+public:
+    explicit ExprReal(double val);
     llvm::Value* codegen( codegenContext & ctx ) override;
 };
 

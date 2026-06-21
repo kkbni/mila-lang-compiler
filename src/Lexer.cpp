@@ -54,6 +54,7 @@ int Lexer::gettok()
         /// added features:
         // types:
         if( m_IdentifierStr == "boolean" ) return tok_boolean;
+        if( m_IdentifierStr == "real" ) return tok_real;
 
         return tok_identifier; // identifier
     }
@@ -87,10 +88,21 @@ int Lexer::gettok()
                 m_LastChar = getchar();
             }
         }
-        else { // decimal
+        else { // decimal / real
             while( isdigit(m_LastChar) ) {
                 numStr += m_LastChar;
                 m_LastChar = getchar();
+            }
+            if( m_LastChar == '.' ) { // real
+                numStr += m_LastChar;
+                m_LastChar = getchar(); // eat '.'
+
+                while( isdigit(m_LastChar) ) {
+                    numStr += m_LastChar;
+                    m_LastChar = getchar();
+                }
+                m_RealVal = strtod(numStr.c_str(), nullptr);
+                return tok_real_num;
             }
         }
         m_NumVal = strtol(numStr.c_str(), nullptr, base);

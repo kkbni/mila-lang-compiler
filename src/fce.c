@@ -12,3 +12,13 @@ int readln(int *x) {
     scanf("%d", x);
     return 0;
 }
+
+int writeln_real(double x) {
+    printf("%lf\n", x);
+    return 0;
+}
+
+int readln_real(double *x) {
+    scanf("%lf", x);
+    return 0;
+}

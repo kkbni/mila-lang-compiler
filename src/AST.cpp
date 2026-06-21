@@ -11,6 +11,13 @@ llvm::Value * ExprNum::codegen(codegenContext &ctx) {
     return llvm::ConstantInt::get(ctx.context, llvm::APInt(32, m_val, true));
 }
 
+ExprReal::ExprReal(double val) : m_val(val) {}
+
+llvm::Value * ExprReal::codegen(codegenContext &ctx)
+{
+    return llvm::ConstantFP::get(ctx.context, llvm::APFloat(m_val));
+}
+
 ExprVar::ExprVar(std::string varName) : m_varName(std::move(varName)) {}
 
 llvm::Value * ExprVar::codegen(codegenContext &ctx)
@@ -38,6 +45,33 @@ llvm::Value * ExprBinOp::codegen(codegenContext &ctx)
     if( !LHS || !RHS )
         return nullptr;
 
+    // float math
+    if( LHS->getType()->isDoubleTy() || RHS->getType()->isDoubleTy() ) {
+        if( LHS->getType()->isIntegerTy(32) )
+            LHS = ctx.builder.CreateSIToFP(LHS, llvm::Type::getDoubleTy(ctx.context), "cast");
+        if( RHS->getType()->isIntegerTy(32) )
+            RHS = ctx.builder.CreateSIToFP(RHS, llvm::Type::getDoubleTy(ctx.context), "cast");
+        if( LHS->getType()->isIntegerTy(1) )
+            LHS = ctx.builder.CreateUIToFP(LHS, llvm::Type::getDoubleTy(ctx.context), "cast");
+        if( RHS->getType()->isIntegerTy(1) )
+            RHS = ctx.builder.CreateUIToFP(RHS, llvm::Type::getDoubleTy(ctx.context), "cast");
+
+        switch ( m_op ) {
+            case '+': return ctx.builder.CreateFAdd(LHS, RHS, "fadd");
+            case '-': return ctx.builder.CreateFSub(LHS, RHS, "fsub");
+            case '*': return ctx.builder.CreateFMul(LHS, RHS, "fmul");
+            case tok_div: return ctx.builder.CreateFDiv(LHS, RHS, "fdiv");
+            case '=': return ctx.builder.CreateFCmpOEQ(LHS, RHS, "feq");
+            case '<': return ctx.builder.CreateFCmpOLT(LHS, RHS, "flt");
+            case '>': return ctx.builder.CreateFCmpOGT(LHS, RHS, "fgt");
+            case tok_notequal: return ctx.builder.CreateFCmpONE(LHS, RHS, "fneq");
+            case tok_lessequal: return ctx.builder.CreateFCmpOLE(LHS, RHS, "fle");
+            case tok_greaterequal: return ctx.builder.CreateFCmpOGE(LHS, RHS, "fge");
+            default:
+                fprintf(stderr, "Invalid operator\n");
+                return nullptr;
+        }
+    }
     if( m_op == tok_and ||
         m_op == tok_or ||
         m_op == tok_xor )
@@ -91,6 +125,9 @@ llvm::Value * StmtVarDecl::codegen(codegenContext &ctx)
         case Boolean:
             addr = ctx.builder.CreateAlloca(llvm::Type::getInt1Ty(ctx.context), nullptr, m_varName);
             break;
+        case Real:
+            addr = ctx.builder.CreateAlloca(llvm::Type::getDoubleTy(ctx.context), nullptr, m_varName);
+            break;
         default:
             fprintf(stderr, "Unknown type\n");
             return nullptr;
@@ -131,9 +168,24 @@ llvm::Value * StmtAssign::codegen(codegenContext &ctx) {
     llvm::Type* varType = ((llvm::AllocaInst*)var)->getAllocatedType();
     llvm::Type* valType = val->getType();
 
-    // cast to 1bit for boolean assignment
-    if( varType->isIntegerTy(1) && valType->isIntegerTy(32) )
+    // cast double -> int
+    if( varType->isIntegerTy(32) && valType->isDoubleTy() )
+        val = ctx.builder.CreateFPToSI(val, llvm::Type::getInt32Ty(ctx.context), "cast");
+    // cast int -> double
+    else if( varType->isDoubleTy() && valType->isIntegerTy(32) )
+        val = ctx.builder.CreateSIToFP(val, llvm::Type::getDoubleTy(ctx.context), "cast");
+    // cast int -> bool
+    else if( varType->isIntegerTy(1) && valType->isIntegerTy(32) )
         val = ctx.builder.CreateTrunc(val, llvm::Type::getInt1Ty(ctx.context), "cast");
+    // cast bool -> int
+    else if( varType->isIntegerTy(32) && valType->isIntegerTy(1) )
+        val = ctx.builder.CreateZExt(val, llvm::Type::getInt32Ty(ctx.context), "cast");
+    // cast bool -> double
+    else if( varType->isDoubleTy() && valType->isIntegerTy(1) )
+        val = ctx.builder.CreateUIToFP(val, llvm::Type::getDoubleTy(ctx.context), "cast");
+    // cast double -> bool
+    else if( varType->isIntegerTy(1) && valType->isDoubleTy() )
+        val = ctx.builder.CreateFCmpONE(val, llvm::ConstantFP::get(ctx.context, llvm::APFloat(0.0)), "cast");
 
     ctx.builder.CreateStore(val, var);
     return val;
@@ -174,6 +226,11 @@ llvm::Value * StmtIf::codegen(codegenContext &ctx)
             llvm::ConstantInt::get(ctx.context, llvm::APInt(32, 0, true)),
             "castTo1Bit"
             );
+    else if( condRes->getType()->isDoubleTy() )
+        condRes = ctx.builder.CreateFCmpONE(
+            condRes,
+            llvm::ConstantFP::get(ctx.context, llvm::APFloat(0.0)),
+            "castTo1Bit");
 
     llvm::Function* curFun = ctx.builder.GetInsertBlock()->getParent();
 
@@ -293,6 +350,11 @@ llvm::Value * StmtWhile::codegen(codegenContext &ctx)
             condRes,
             llvm::ConstantInt::get(ctx.context, llvm::APInt(32, 0, true)),
             "castTo1Bit");
+    else if( condRes->getType()->isDoubleTy() )
+        condRes = ctx.builder.CreateFCmpONE(
+            condRes,
+            llvm::ConstantFP::get(ctx.context, llvm::APFloat(0.0)),
+            "castTo1Bit");
     
     ctx.builder.CreateCondBr(condRes, bodyBlock, afterBlock);
     curFun->insert(curFun->end(), bodyBlock);
@@ -313,16 +375,24 @@ StmtReadLn::StmtReadLn(std::string varName) : m_varName(std::move(varName)) {}
 
 llvm::Value * StmtReadLn::codegen(codegenContext &ctx)
 {
-    llvm::Function* readFun = ctx.module.getFunction("readln");
-    if( !readFun ) {
-        fprintf(stderr, "readln function not found\n");
-        return nullptr;
-    }
     llvm::Value* var = ctx.symbolTable[ m_varName ];
     if( !var ) {
         fprintf(stderr, "Unknown variable: %s\n", m_varName.c_str());
         return nullptr;
     }
+
+    llvm::Function* readFun;
+    llvm::Type* varType = ((llvm::AllocaInst*)var)->getAllocatedType();
+
+    if( varType->isDoubleTy() ) // real
+        readFun = ctx.module.getFunction("readln_real");
+    else // int / bool
+        readFun = ctx.module.getFunction("readln");
+    if( !readFun ) {
+        fprintf(stderr, "readln function not found\n");
+        return nullptr;
+    }
+
     ctx.builder.CreateCall(readFun, {var});
 
     return llvm::Constant::getNullValue(llvm::Type::getInt32Ty(ctx.context)); // ret dummy
@@ -335,10 +405,15 @@ llvm::Value * StmtWriteLn::codegen(codegenContext &ctx)
     llvm::Value* exprRes = m_expr->codegen(ctx);
     if( !exprRes )
         return nullptr;
-    if( exprRes->getType()->isIntegerTy(1) )
-        exprRes = ctx.builder.CreateZExt(exprRes, llvm::Type::getInt32Ty(ctx.context), "cast");
 
-    llvm::Function* writeFun = ctx.module.getFunction("writeln");
+    llvm::Function* writeFun;
+    if( exprRes->getType()->isDoubleTy() ) // real
+        writeFun = ctx.module.getFunction("writeln_real");
+    else { // int / bool
+        if( exprRes->getType()->isIntegerTy(1) )
+            exprRes = ctx.builder.CreateZExt(exprRes, llvm::Type::getInt32Ty(ctx.context), "cast");
+        writeFun = ctx.module.getFunction("writeln");
+    }
     if( !writeFun ) {
         fprintf(stderr, "writeln function not found\n");
         return nullptr;

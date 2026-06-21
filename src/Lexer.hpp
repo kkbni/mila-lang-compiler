@@ -11,9 +11,11 @@ public:
     int gettok();
     const std::string& identifierStr() const { return this->m_IdentifierStr; }
     int numVal() { return this->m_NumVal; }
+    double realVal() { return this->m_RealVal; }
 private:
     std::string m_IdentifierStr;
     int m_NumVal;
+    double m_RealVal;
     int m_LastChar = ' ';
 };
 
@@ -70,7 +72,9 @@ enum Token {
 
     /// added features:
     // types:
-    tok_boolean =       -33
+    tok_boolean =       -33,
+    tok_real =          -34,
+    tok_real_num =      -35
 };
 
 #endif //PJPPROJECT_LEXER_HPP
