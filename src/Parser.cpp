@@ -58,10 +58,11 @@ const llvm::Module& Parser::Generate()
         llvm::BasicBlock * BB = llvm::BasicBlock::Create(MilaContext, "entry", MainFunction);
         MilaBuilder.SetInsertPoint(BB);
 
-      // call writeln with value from lexel
-      MilaBuilder.CreateCall(MilaModule.getFunction("writeln"), {
-              llvm::ConstantInt::get(MilaContext, llvm::APInt(32, m_Lexer.numVal()))
-      });
+        // codegen
+        std::map<std::string, llvm::Value*> NamedValues;
+        codegenContext ctx{ MilaContext, MilaBuilder, MilaModule, NamedValues };
+        if( !m_rootAST->codegen(ctx) )
+            fprintf(stderr, "Couldn't gen AST\n");
 
       // return 0
       MilaBuilder.CreateRet(llvm::ConstantInt::get(llvm::Type::getInt32Ty(MilaContext), 0));
