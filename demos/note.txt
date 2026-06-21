@@ -1,0 +1,2 @@
+./build/mila < ./demos/NAME.mila > out.ll
+clang out.ll ./src/fce.c -o prog
