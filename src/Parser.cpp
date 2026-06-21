@@ -11,7 +11,7 @@ Parser::Parser()
 bool Parser::Parse()
 {
     getNextToken();
-    //m_rootAST = ParseProgram();
+    m_rootAST = Parse_PROG();
     return static_cast<bool>(m_rootAST);
 }
 
@@ -139,8 +139,10 @@ bool Parser::Parse_CONST_DEF_BLOCK(std::vector<std::unique_ptr<StmtConstDecl>> &
             return false;
         consts.push_back( std::move(CONST_DEF) );
 
-        if( CurTok != ';' )
-            return LogError("Expected ';' after const definition");
+        if( CurTok != ';' ) {
+            LogError("Expected ';' after const definition");
+            return false;
+        }
         getNextToken(); // eat ';'
     }
     return true;
@@ -174,8 +176,10 @@ bool Parser::Parse_VAR_DEC_BLOCK(std::vector<std::unique_ptr<StmtVarDecl>> &glob
         for(auto & decl : VAR_DECS)
             globalVars.push_back( std::move(decl) );
 
-        if( CurTok != ';' )
-            return LogError("Expected ';' after var declaration");
+        if( CurTok != ';' ) {
+            LogError("Expected ';' after var declaration");
+            return false;
+        }
         getNextToken(); // eat ';'
     }
     return true;
@@ -187,13 +191,17 @@ bool Parser::Parse_VAR_DEC(std::vector<std::unique_ptr<StmtVarDecl>> & decls)
     if( !Parse_LIST( LIST ) )
         return false;
 
-    if( CurTok != ':' )
-        return LogError("Expected ':' in var declaration");
+    if( CurTok != ':' ) {
+        LogError("Expected ':' in var declaration");
+        return false;
+    }
     getNextToken(); // eat ':'
 
     // TODO: hardcoded int for now
-    if( CurTok != tok_integer )
-        return LogError("Expected a type");
+    if( CurTok != tok_integer ) {
+        LogError("Expected a type");
+        return false;
+    }
     getNextToken(); // eat 'integer'
 
     for(auto varName : LIST)
@@ -203,8 +211,10 @@ bool Parser::Parse_VAR_DEC(std::vector<std::unique_ptr<StmtVarDecl>> & decls)
 
 bool Parser::Parse_LIST(std::vector<std::string> & list)
 {
-    if( CurTok != tok_identifier )
-        return LogError("Expected an identifier");
+    if( CurTok != tok_identifier ) {
+        LogError("Expected an identifier");
+        return false;
+    }
     std::string varName = m_Lexer.identifierStr();
     getNextToken(); // eat the identifier
     list.push_back( std::move(varName) );
@@ -212,8 +222,10 @@ bool Parser::Parse_LIST(std::vector<std::string> & list)
     while( CurTok == ',' ) {
         getNextToken(); // eat ','
 
-        if( CurTok != tok_identifier )
-            return LogError("Expected an identifier");
+        if( CurTok != tok_identifier ) {
+            LogError("Expected an identifier");
+            return false;
+        }
         varName = m_Lexer.identifierStr();
         getNextToken(); // eat the identifier
         list.push_back( std::move(varName) );
@@ -303,7 +315,7 @@ std::unique_ptr<StmtAssign> Parser::Parse_STMT_ASSIGN()
     auto EXPR = Parse_EXPR();
     if( !EXPR )
         return nullptr;
-    return std::make_unique<StmtAssign>( std::move(varName), EXPR );
+    return std::make_unique<StmtAssign>( std::move(varName), std::move(EXPR) );
 }
 
 std::unique_ptr<StmtReadLn> Parser::Parse_STMT_READLN()
@@ -606,9 +618,3 @@ MUL_OP -> * | div | mod
 REL_OP -> = | <> | < | <= | > | >=
 
  */
-
-
-
-
-
-
