@@ -27,7 +27,8 @@ llvm::Value * ExprVar::codegen(codegenContext &ctx)
         fprintf(stderr, "Unknown variable: %s\n", m_varName.c_str());
         return nullptr;
     }
-    return ctx.builder.CreateLoad(llvm::Type::getInt32Ty(ctx.context), addr, m_varName);
+    llvm::Type* varType = addr->getAllocatedType();
+    return ctx.builder.CreateLoad(varType, addr, m_varName);
 }
 
 ExprBinOp::ExprBinOp(
@@ -77,10 +78,10 @@ llvm::Value * ExprBinOp::codegen(codegenContext &ctx)
         m_op == tok_xor )
         {
         // boolean math
-        if( LHS->getType()->isIntegerTy(32) )
-            LHS = ctx.builder.CreateTrunc(LHS, llvm::Type::getInt1Ty(ctx.context), "L_trunc");
-        if( RHS->getType()->isIntegerTy(32) )
-            RHS = ctx.builder.CreateTrunc(RHS, llvm::Type::getInt1Ty(ctx.context), "R_trunc");
+        if( !LHS->getType()->isIntegerTy(1) )
+            LHS = ctx.builder.CreateIntCast(LHS, llvm::Type::getInt1Ty(ctx.context), false, "cast");
+        if( !RHS->getType()->isIntegerTy(1) )
+            RHS = ctx.builder.CreateIntCast(RHS, llvm::Type::getInt1Ty(ctx.context), false, "cast");
 
         switch ( m_op ) {
             case tok_and: return ctx.builder.CreateAnd(LHS, RHS, "and");
@@ -96,12 +97,28 @@ llvm::Value * ExprBinOp::codegen(codegenContext &ctx)
         case '*': return ctx.builder.CreateMul(LHS, RHS, "mul");
         case tok_div: return ctx.builder.CreateSDiv(LHS, RHS, "div");
         case tok_mod: return ctx.builder.CreateSRem(LHS, RHS, "mod");
-        case '=': return ctx.builder.CreateICmpEQ(LHS, RHS, "eq");
-        case '<': return ctx.builder.CreateICmpSLT(LHS, RHS, "slt");
-        case '>': return ctx.builder.CreateICmpSGT(LHS, RHS, "sgt");
-        case tok_notequal: return ctx.builder.CreateICmpNE(LHS, RHS, "neq");
-        case tok_lessequal: return ctx.builder.CreateICmpSLE(LHS, RHS, "sle");
-        case tok_greaterequal: return ctx.builder.CreateICmpSGE(LHS, RHS, "sge");
+
+        case '=':
+        case '<':
+        case '>':
+        case tok_notequal:
+        case tok_lessequal:
+        case tok_greaterequal: {
+            if (LHS->getType() != RHS->getType()) {
+                if (LHS->getType()->isIntegerTy(1))
+                    LHS = ctx.builder.CreateZExt(LHS, RHS->getType(), "cast");
+                else if (RHS->getType()->isIntegerTy(1))
+                    RHS = ctx.builder.CreateZExt(RHS, LHS->getType(), "cast");
+            }
+            switch ( m_op ) {
+                case '=': return ctx.builder.CreateICmpEQ(LHS, RHS, "eq");
+                case '<': return ctx.builder.CreateICmpSLT(LHS, RHS, "slt");
+                case '>': return ctx.builder.CreateICmpSGT(LHS, RHS, "sgt");
+                case tok_notequal: return ctx.builder.CreateICmpNE(LHS, RHS, "neq");
+                case tok_lessequal: return ctx.builder.CreateICmpSLE(LHS, RHS, "sle");
+                case tok_greaterequal: return ctx.builder.CreateICmpSGE(LHS, RHS, "sge");
+            }
+        }
         default:
             fprintf(stderr, "Invalid operator\n");
     }
@@ -240,17 +257,20 @@ llvm::Value * StmtIf::codegen(codegenContext &ctx)
     if( !condRes )
         return nullptr;
 
-    if( condRes->getType()->isIntegerTy(32) )
-        condRes = ctx.builder.CreateICmpNE( // cast to 1bit bool by != op
+    if( condRes->getType()->isIntegerTy(32) ) {
+        condRes = ctx.builder.CreateICmpNE(
             condRes,
-            llvm::ConstantInt::get(ctx.context, llvm::APInt(32, 0, true)),
-            "castTo1Bit"
-            );
-    else if( condRes->getType()->isDoubleTy() )
+            llvm::ConstantInt::get(llvm::Type::getInt32Ty(ctx.context), 0),
+            "cast"
+        );
+    }
+    else if( condRes->getType()->isDoubleTy() ) {
         condRes = ctx.builder.CreateFCmpONE(
             condRes,
             llvm::ConstantFP::get(ctx.context, llvm::APFloat(0.0)),
-            "castTo1Bit");
+            "cast"
+        );
+    }
 
     llvm::Function* curFun = ctx.builder.GetInsertBlock()->getParent();
 
@@ -365,16 +385,20 @@ llvm::Value * StmtWhile::codegen(codegenContext &ctx)
     if( !condRes )
         return nullptr;
 
-    if( condRes->getType()->isIntegerTy(32) )
+    if( condRes->getType()->isIntegerTy(32) ) {
         condRes = ctx.builder.CreateICmpNE(
             condRes,
-            llvm::ConstantInt::get(ctx.context, llvm::APInt(32, 0, true)),
-            "castTo1Bit");
-    else if( condRes->getType()->isDoubleTy() )
+            llvm::ConstantInt::get(llvm::Type::getInt32Ty(ctx.context), 0),
+            "cast"
+        );
+    }
+    else if( condRes->getType()->isDoubleTy() ) {
         condRes = ctx.builder.CreateFCmpONE(
             condRes,
             llvm::ConstantFP::get(ctx.context, llvm::APFloat(0.0)),
-            "castTo1Bit");
+            "cast"
+        );
+    }
     
     ctx.builder.CreateCondBr(condRes, bodyBlock, afterBlock);
     curFun->insert(curFun->end(), bodyBlock);
@@ -421,7 +445,7 @@ llvm::Value * StmtReadLn::codegen(codegenContext &ctx)
         return nullptr;
     }
 
-    ctx.builder.CreateCall(readFun, {var});
+    ctx.builder.CreateCall(readFun, {var}, "readln");
 
     return llvm::Constant::getNullValue(llvm::Type::getInt32Ty(ctx.context)); // ret dummy
 }
@@ -446,7 +470,7 @@ llvm::Value * StmtWriteLn::codegen(codegenContext &ctx)
         fprintf(stderr, "writeln function not found\n");
         return nullptr;
     }
-    ctx.builder.CreateCall(writeFun, {exprRes});
+    ctx.builder.CreateCall(writeFun, {exprRes}, "writeln");
 
     return llvm::Constant::getNullValue(llvm::Type::getInt32Ty(ctx.context)); // ret dummy
 }
