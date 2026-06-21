@@ -74,7 +74,11 @@ enum Token {
     // types:
     tok_boolean =       -33,
     tok_real =          -34,
-    tok_real_num =      -35
+    tok_real_num =      -35,
+
+    // break & continue:
+    tok_break =         -36,
+    tok_continue =      -37
 };
 
 #endif //PJPPROJECT_LEXER_HPP

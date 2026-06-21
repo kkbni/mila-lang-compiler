@@ -11,11 +11,17 @@
 #include <llvm/IR/Module.h>
 #include <llvm/IR/LLVMContext.h>
 
-struct codegenContext {
+struct codegenContext
+{
     llvm::LLVMContext & context;
     llvm::IRBuilder< > & builder;
     llvm::Module & module;
+
     std::map<std::string, llvm::Value*> & symbolTable;
+
+    // support for break and continue
+    std::vector<llvm::BasicBlock*> condBlocks;
+    std::vector<llvm::BasicBlock*> afterBlocks;
 };
 
 enum varType {
@@ -71,6 +77,16 @@ public:
 };
 
 // STATEMENTS:
+class StmtBreak : public Stmt {
+public:
+    llvm::Value* codegen( codegenContext & ctx ) override;
+};
+
+class StmtContinue : public Stmt {
+public:
+    llvm::Value* codegen( codegenContext & ctx ) override;
+};
+
 class StmtVarDecl : public Stmt {
     std::string m_varName;
     varType m_type;

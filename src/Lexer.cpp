@@ -56,6 +56,10 @@ int Lexer::gettok()
         if( m_IdentifierStr == "boolean" ) return tok_boolean;
         if( m_IdentifierStr == "real" ) return tok_real;
 
+        // break & continue:
+        if( m_IdentifierStr == "break" ) return tok_break;
+        if( m_IdentifierStr == "continue" ) return tok_continue;
+
         return tok_identifier; // identifier
     }
 

@@ -108,6 +108,26 @@ llvm::Value * ExprBinOp::codegen(codegenContext &ctx)
     return nullptr;
 }
 
+llvm::Value * StmtBreak::codegen(codegenContext &ctx)
+{
+    if( ctx.condBlocks.empty() ) {
+        fprintf(stderr, "'break' not in a loop\n");
+        return nullptr;
+    }
+    ctx.builder.CreateBr(ctx.afterBlocks.back());
+    return llvm::Constant::getNullValue(llvm::Type::getInt32Ty(ctx.context));
+}
+
+llvm::Value * StmtContinue::codegen(codegenContext &ctx)
+{
+    if( ctx.condBlocks.empty() ) {
+        fprintf(stderr, "'continue' not in a loop\n");
+        return nullptr;
+    }
+    ctx.builder.CreateBr(ctx.condBlocks.back());
+    return llvm::Constant::getNullValue(llvm::Type::getInt32Ty(ctx.context));
+}
+
 // STATEMENTS:
 StmtVarDecl::StmtVarDecl(
     std::string varName,
@@ -359,10 +379,18 @@ llvm::Value * StmtWhile::codegen(codegenContext &ctx)
     ctx.builder.CreateCondBr(condRes, bodyBlock, afterBlock);
     curFun->insert(curFun->end(), bodyBlock);
     ctx.builder.SetInsertPoint(bodyBlock);
-    
-    llvm::Value* bodyCode = m_body->codegen(ctx);
-    if( !bodyCode )
-        return nullptr;
+
+    {
+        ctx.condBlocks.push_back(condBlock);
+        ctx.afterBlocks.push_back(afterBlock);
+
+        llvm::Value* bodyCode = m_body->codegen(ctx);
+        if( !bodyCode )
+            return nullptr;
+
+        ctx.condBlocks.pop_back();
+        ctx.afterBlocks.pop_back();
+    }
 
     ctx.builder.CreateBr(condBlock);
     curFun->insert(curFun->end(), afterBlock);

@@ -329,6 +329,14 @@ std::unique_ptr<Stmt> Parser::Parse_STMT()
         case tok_begin:
             STMT = Parse_STMT_BLOCK();
             break;
+        case tok_break:
+            getNextToken(); // eat 'break'
+            STMT = std::make_unique<StmtBreak>();
+            break;
+        case tok_continue:
+            getNextToken(); // eat 'continue'
+            STMT = std::make_unique<StmtContinue>();
+            break;
         default:
             return LogError("Unknown token");
     }
