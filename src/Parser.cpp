@@ -17,7 +17,14 @@ bool Parser::Parse()
 
 const llvm::Module& Parser::Generate()
 {
-
+    // create readln function
+    {
+        std::vector<llvm::Type*> Ints(1, llvm::PointerType::getUnqual(MilaContext));
+        llvm::FunctionType * FT = llvm::FunctionType::get(llvm::Type::getInt32Ty(MilaContext), Ints, false);
+        llvm::Function * F = llvm::Function::Create(FT, llvm::Function::ExternalLinkage, "readln", MilaModule);
+        for (auto & Arg : F->args())
+            Arg.setName("x");
+    }
     // create writeln function
     {
       std::vector<llvm::Type*> Ints(1, llvm::Type::getInt32Ty(MilaContext));
@@ -26,7 +33,6 @@ const llvm::Module& Parser::Generate()
       for (auto & Arg : F->args())
           Arg.setName("x");
     }
-
     // create main function
     {
         llvm::FunctionType * FT = llvm::FunctionType::get(llvm::Type::getInt32Ty(MilaContext), false);
@@ -44,7 +50,6 @@ const llvm::Module& Parser::Generate()
       // return 0
       MilaBuilder.CreateRet(llvm::ConstantInt::get(llvm::Type::getInt32Ty(MilaContext), 0));
     }
-
     return this->MilaModule;
 }
 
