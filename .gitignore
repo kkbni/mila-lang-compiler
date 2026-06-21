@@ -16,4 +16,6 @@ mila
 
 # IDE files
 .idea/
-*.swp
+*.swpout.ll
+prog
+cmake-build-debug/
