@@ -1,0 +1,26 @@
+program primes; # print primes up to n
+var
+    n, cur, divis : integer; # divis - divisor
+    isPrime : boolean;
+begin
+    readln(n);
+    cur := 2;
+
+    while cur <= n do begin
+        isPrime := 1; 
+        divis := 2;
+        while divis * divis <= cur do begin
+            if cur mod divis = 0 then begin
+                isPrime := 0;
+                break;
+            end;
+            divis := divis + 1;
+        end;
+
+        if isPrime = 1 then begin
+            writeln(cur);
+        end;
+
+        cur := cur + 1;
+    end;
+end.

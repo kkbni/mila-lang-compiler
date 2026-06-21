@@ -1,0 +1,16 @@
+program sqrt; #calculate sqrt(n) with I tests
+var
+    n, guess, diff : real;
+    iterations, I : integer;
+begin
+    readln(n);
+    readln(I);
+    guess := n div 2.0;
+
+    for iterations := 0 to I do begin
+        diff := (guess * guess - n) div (2.0 * guess);
+        guess := guess - diff;
+    end;
+
+    writeln(guess);
+end.
