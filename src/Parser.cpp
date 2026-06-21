@@ -202,15 +202,22 @@ bool Parser::Parse_VAR_DEC(std::vector<std::unique_ptr<StmtVarDecl>> & decls)
     }
     getNextToken(); // eat ':'
 
-    // TODO: hardcoded int for now
-    if( CurTok != tok_integer ) {
-        LogError("Expected a type");
-        return false;
+    varType type;
+    switch ( CurTok ) {
+        case tok_integer:
+            type = Integer;
+            break;
+        case tok_boolean:
+            type = Boolean;
+            break;
+        default:
+            LogError("Unknown type");
+            return false;
     }
-    getNextToken(); // eat 'integer'
+    getNextToken(); // eat the type
 
     for(auto varName : LIST)
-        decls.push_back( std::make_unique<StmtVarDecl>( std::move(varName), Integer) );
+        decls.push_back( std::make_unique<StmtVarDecl>( std::move(varName), type) );
     return true;
 }
 
@@ -516,7 +523,11 @@ std::unique_ptr<Expr> Parser::Parse_EXPR_SIMPLE()
         LHS = std::make_unique<ExprBinOp>('-', std::move(ZERO), std::move(LHS));
     }
 
-    while( CurTok == '-' || CurTok == '+') {
+    while( CurTok == '-'
+        || CurTok == '+'
+        || CurTok == tok_or
+        || CurTok == tok_xor )
+        {
         int op = CurTok;
         getNextToken(); // eat the op
 
@@ -536,7 +547,8 @@ std::unique_ptr<Expr> Parser::Parse_TERM()
 
     while( CurTok == '*' ||
         CurTok == tok_div ||
-        CurTok == tok_mod )
+        CurTok == tok_mod ||
+        CurTok == tok_and )
         {
         int op = CurTok;
         getNextToken(); // eat the op
@@ -572,6 +584,16 @@ std::unique_ptr<Expr> Parser::Parse_FACT()
             if( CurTok != ')' )
                 return LogError("Expected ')'");
             getNextToken(); // eat ')'
+            break;
+        case tok_not:
+            getNextToken(); // eat 'not'
+
+            auto next_FACT = Parse_FACT();
+            if( !next_FACT )
+                return nullptr;
+            // not x := 1 xor x
+            auto TRUE = std::make_unique<ExprNum>(1);
+            FACT = std::make_unique<ExprBinOp>(tok_xor, std::move(TRUE), std::move(next_FACT));
             break;
         default:
             return LogError("Unknown token");
@@ -616,10 +638,10 @@ STMT_FOR -> for VarName := EXPR ( to | downto ) EXPR do STMT_BLOCK
 EXPR -> EXPR_SIMPLE [ REL_OP EXPR_SIMPLE ]
 EXPR_SIMPLE -> [ + | - ] TERM { ADD_OP TERM }
 TERM -> FACT { MUL_OP FACT }
-FACT -> Num | VarName | \( EXPR \)
+FACT -> Num | VarName | \( EXPR \) | not FACT
 
-ADD_OP -> + | -
-MUL_OP -> * | div | mod
+ADD_OP -> + | - | or | xor
+MUL_OP -> * | div | mod | and
 REL_OP -> = | <> | < | <= | > | >=
 
  */

@@ -19,7 +19,8 @@ struct codegenContext {
 };
 
 enum varType {
-    Integer
+    Integer,
+    Boolean
 };
 
 class ASTNode { // base Node -> expr | stmt

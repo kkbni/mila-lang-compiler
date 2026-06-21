@@ -38,6 +38,24 @@ llvm::Value * ExprBinOp::codegen(codegenContext &ctx)
     if( !LHS || !RHS )
         return nullptr;
 
+    if( m_op == tok_and ||
+        m_op == tok_or ||
+        m_op == tok_xor )
+        {
+        // boolean math
+        if( LHS->getType()->isIntegerTy(32) )
+            LHS = ctx.builder.CreateTrunc(LHS, llvm::Type::getInt1Ty(ctx.context), "L_trunc");
+        if( RHS->getType()->isIntegerTy(32) )
+            RHS = ctx.builder.CreateTrunc(RHS, llvm::Type::getInt1Ty(ctx.context), "R_trunc");
+
+        switch ( m_op ) {
+            case tok_and: return ctx.builder.CreateAnd(LHS, RHS, "and");
+            case tok_or:  return ctx.builder.CreateOr(LHS, RHS, "or");
+            case tok_xor:     return ctx.builder.CreateXor(LHS, RHS, "xor");
+            default:
+        }
+    }
+
     switch ( m_op ) {
         case '+': return ctx.builder.CreateAdd(LHS, RHS, "add");
         case '-': return ctx.builder.CreateSub(LHS, RHS, "sub");
@@ -62,17 +80,21 @@ StmtVarDecl::StmtVarDecl(
     varType type ) :
     m_varName(std::move(varName)), m_type(type) {}
 
-llvm::Value * StmtVarDecl::codegen(codegenContext &ctx) {
+llvm::Value * StmtVarDecl::codegen(codegenContext &ctx)
+{
     llvm::AllocaInst* addr;
 
-    // TODO Only Int for now
-    if( m_type == Integer )
-        addr = ctx.builder.CreateAlloca(llvm::Type::getInt32Ty(ctx.context), nullptr, m_varName);
-    else {
-        fprintf(stderr, "Unknown type\n");
-        return nullptr;
+    switch ( m_type ) {
+        case Integer:
+            addr = ctx.builder.CreateAlloca(llvm::Type::getInt32Ty(ctx.context), nullptr, m_varName);
+            break;
+        case Boolean:
+            addr = ctx.builder.CreateAlloca(llvm::Type::getInt1Ty(ctx.context), nullptr, m_varName);
+            break;
+        default:
+            fprintf(stderr, "Unknown type\n");
+            return nullptr;
     }
-
     ctx.symbolTable[ m_varName ] = addr;
     return addr;
 }
@@ -105,6 +127,14 @@ llvm::Value * StmtAssign::codegen(codegenContext &ctx) {
         fprintf(stderr, "Unknown variable: %s\n", m_varName.c_str());
         return nullptr;
     }
+
+    llvm::Type* varType = ((llvm::AllocaInst*)var)->getAllocatedType();
+    llvm::Type* valType = val->getType();
+
+    // cast to 1bit for boolean assignment
+    if( varType->isIntegerTy(1) && valType->isIntegerTy(32) )
+        val = ctx.builder.CreateTrunc(val, llvm::Type::getInt1Ty(ctx.context), "cast");
+
     ctx.builder.CreateStore(val, var);
     return val;
 }
@@ -141,8 +171,7 @@ llvm::Value * StmtIf::codegen(codegenContext &ctx)
     if( condRes->getType()->isIntegerTy(32) )
         condRes = ctx.builder.CreateICmpNE( // cast to 1bit bool by != op
             condRes,
-            llvm::ConstantInt::get(ctx.context,
-            llvm::APInt(32, 0, true)),
+            llvm::ConstantInt::get(ctx.context, llvm::APInt(32, 0, true)),
             "castTo1Bit"
             );
 
@@ -258,6 +287,12 @@ llvm::Value * StmtWhile::codegen(codegenContext &ctx)
     llvm::Value* condRes = m_cond->codegen(ctx);
     if( !condRes )
         return nullptr;
+
+    if( condRes->getType()->isIntegerTy(32) )
+        condRes = ctx.builder.CreateICmpNE(
+            condRes,
+            llvm::ConstantInt::get(ctx.context, llvm::APInt(32, 0, true)),
+            "castTo1Bit");
     
     ctx.builder.CreateCondBr(condRes, bodyBlock, afterBlock);
     curFun->insert(curFun->end(), bodyBlock);
@@ -300,6 +335,8 @@ llvm::Value * StmtWriteLn::codegen(codegenContext &ctx)
     llvm::Value* exprRes = m_expr->codegen(ctx);
     if( !exprRes )
         return nullptr;
+    if( exprRes->getType()->isIntegerTy(1) )
+        exprRes = ctx.builder.CreateZExt(exprRes, llvm::Type::getInt32Ty(ctx.context), "cast");
 
     llvm::Function* writeFun = ctx.module.getFunction("writeln");
     if( !writeFun ) {

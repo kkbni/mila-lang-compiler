@@ -66,7 +66,11 @@ enum Token {
     tok_downto =        -31,
 
     // keywords for array
-    tok_array =         -32
+    tok_array =         -32,
+
+    /// added features:
+    // types:
+    tok_boolean =       -33
 };
 
 #endif //PJPPROJECT_LEXER_HPP

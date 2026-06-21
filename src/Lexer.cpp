@@ -51,6 +51,10 @@ int Lexer::gettok()
         // keywords for array
         if( m_IdentifierStr == "array" ) return tok_array;
 
+        /// added features:
+        // types:
+        if( m_IdentifierStr == "boolean" ) return tok_boolean;
+
         return tok_identifier; // identifier
     }
 
