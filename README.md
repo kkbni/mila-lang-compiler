@@ -86,3 +86,8 @@ begin
     writeln(guess);
 end.
 ```
+
+## Acknowledgements
+
+* This project was developed as part of the coursework for the BIE-PJP (Programming Languages and Compilers) course at **Czech Technical University (CTU)**.
+* The initial project template and directory structure were provided by the university, while the compiler logic (lexer, parser, AST construction, and LLVM IR generation) was implemented independently.
